@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>مستحقات الجوائز</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@500;600;700&display=swap">
+<style>
+/* Layout: one ledger column. Summary strip, then the players' balance sheet, then entry forms and history, team settings last. */
+:root {
+  --bg: #F3F4F6; --surface: #FFFFFF; --sunk: #ECEEF2; --ink: #14161B; --muted: #5C6371; --line: #DFE2E8;
+  --accent: #2356C4; --accent-ink: #FFFFFF;
+  --good: #17734A; --good-bg: #E1F3E9; --warn: #8F5500; --warn-bg: #FBEBD2; --bad: #B02424; --bad-bg: #FAE2E2;
+  --chaos: #D42A2A; --vanguard: #DC5A22; --med: #2D68DA;
+  --font-body: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --font-display: "Readex Pro", "IBM Plex Sans Arabic", "Segoe UI", sans-serif;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1014; --surface: #161920; --sunk: #1D2129; --ink: #ECEEF2; --muted: #9AA1AE; --line: #282C36;
+  --accent: #5C8DFF; --accent-ink: #0B1020;
+  --good: #46C985; --good-bg: #12301F; --warn: #E8AA45; --warn-bg: #33250E; --bad: #F2716E; --bad-bg: #3A1617;
+  --chaos: #FF5A5A; --vanguard: #FF8550; --med: #6E9BFF; color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #0E1014; --surface: #161920; --sunk: #1D2129; --ink: #ECEEF2; --muted: #9AA1AE; --line: #282C36;
+  --accent: #5C8DFF; --accent-ink: #0B1020;
+  --good: #46C985; --good-bg: #12301F; --warn: #E8AA45; --warn-bg: #33250E; --bad: #F2716E; --bad-bg: #3A1617;
+  --chaos: #FF5A5A; --vanguard: #FF8550; --med: #6E9BFF; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 24px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 700; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.muted { color: var(--muted); }
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.sub { color: var(--muted); margin-top: 4px; }
+.status { font-size: .85rem; color: var(--muted); }
+.status[data-kind="bad"] { color: var(--bad); }
+
+/* team filter */
+.filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  padding: 7px 14px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.filter button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.jump { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin-top: -16px; }
+.jump button { font: inherit; font-weight: 600; font-size: .88rem; background: none; border: 0; padding: 4px 0; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.chaos { background: var(--chaos); } .dot.vanguard { background: var(--vanguard); } .dot.med { background: var(--med); }
+
+/* summary */
+.summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.stat { padding: 16px 18px; display: grid; gap: 2px; background: var(--surface); }
+.stat.ded .value { color: var(--warn); }
+.stat .label { font-size: .82rem; color: var(--muted); letter-spacing: .01em; }
+.stat .value { font-family: var(--font-display); font-size: 1.45rem; font-weight: 600; }
+.stat.key .value { color: var(--bad); }
+.stat.key.zero .value { color: var(--good); }
+@media (max-width: 820px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat.key { grid-column: 1 / -1; } }
+
+section { display: grid; gap: 12px; min-width: 0; }
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 780px; }
+.actions { display: flex; gap: 6px; justify-content: flex-end; }
+.side-forms { display: grid; gap: 16px; min-width: 0; }
+th, td { text-align: start; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: .8rem; font-weight: 600; color: var(--muted); background: var(--sunk); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.amt, th.amt { text-align: end; }
+.player { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.team-name { font-size: .85rem; color: var(--muted); }
+.pill { display: inline-block; font-size: .78rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.pill.good { background: var(--good-bg); color: var(--good); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.pill.none { background: var(--sunk); color: var(--muted); }
+.remaining-pos { color: var(--bad); font-weight: 700; }
+.remaining-zero { color: var(--good); font-weight: 600; }
+.remaining-neg { color: var(--warn); font-weight: 700; }
+
+/* forms */
+.forms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 820px) { .forms { grid-template-columns: minmax(0, 1fr); } }
+form.panel { padding: 18px; display: grid; gap: 14px; }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 460px) { .row { grid-template-columns: minmax(0, 1fr); } }
+label.field { display: grid; gap: 5px; font-size: .85rem; font-weight: 600; color: var(--muted); min-width: 0; }
+input, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; width: 100%; min-width: 0; }
+input[type="number"], input[type="date"] { direction: ltr; text-align: right; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.check { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; background: var(--bg); font-weight: 600; font-size: .9rem; cursor: pointer; }
+.check input { width: auto; margin: 0; accent-color: var(--accent); }
+.check:has(input:disabled) { cursor: default; opacity: .85; }
+.hint { font-size: .82rem; color: var(--muted); font-weight: 400; }
+.preview { background: var(--sunk); border-radius: 8px; padding: 10px 12px; font-size: .9rem; display: grid; gap: 2px; }
+.preview strong { font-family: var(--font-display); }
+.btn { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); padding: 6px 12px; }
+.btn.small { padding: 6px 12px; font-size: .85rem; }
+.btn.danger { background: transparent; color: var(--bad); border: 1px solid var(--line); padding: 6px 12px; font-size: .85rem; }
+.btn.danger.armed { background: var(--bad); color: #fff; border-color: var(--bad); }
+.form-msg { font-size: .85rem; min-height: 1.2em; }
+.form-msg[data-kind="bad"] { color: var(--bad); }
+.form-msg[data-kind="good"] { color: var(--good); }
+
+/* history lists */
+.history { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 980px) { .history { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .history { grid-template-columns: minmax(0, 1fr); } }
+.amount-ded { color: var(--warn); font-weight: 600; }
+.btn.ded-btn { color: var(--warn); }
+.list { display: grid; }
+.item { padding: 13px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.item:last-child { border-bottom: 0; }
+.item-top { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+.item-title { font-weight: 600; display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.item-meta { font-size: .85rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.empty { padding: 22px 18px; color: var(--muted); }
+
+/* settings */
+details.settings > summary { cursor: pointer; font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; list-style-position: inside; }
+.teams-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+@media (max-width: 900px) { .teams-grid { grid-template-columns: minmax(0, 1fr); } }
+.team-card { padding: 16px; display: grid; gap: 12px; }
+.roster { display: grid; gap: 6px; }
+.roster-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.roster-row.archived .rname { color: var(--muted); text-decoration: line-through; }
+.add-player { display: flex; gap: 8px; }
+.notice { background: var(--warn-bg); color: var(--warn); border-radius: var(--radius); padding: 12px 16px; font-weight: 500; }
+[hidden] { display: none !important; }
+.money { white-space: nowrap; unicode-bidi: isolate; }
+.money .cur { font-size: .8em; font-weight: 600; margin-inline-start: .25em; }
+.code { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-weight: 600; letter-spacing: .08em; direction: ltr; unicode-bidi: isolate; }
+.acc-help { padding: 14px 18px; display: grid; gap: 6px; font-size: .9rem; }
+.acc-help ol { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+
+/* player view */
+#player-app { display: grid; gap: 20px; }
+.login { padding: 22px; display: grid; gap: 14px; max-width: 460px; width: 100%; margin-inline: auto; }
+.login input#login-code { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 1.25rem; letter-spacing: .15em; text-align: center; direction: ltr; text-transform: uppercase; }
+.check-line { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
+.check-line input { width: auto; accent-color: var(--accent); }
+.stmt-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px; }
+.stmt-name { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.summary.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 820px) { .summary.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary.four .stat.key { grid-column: auto; } }
+@media (prefers-reduced-motion: no-preference) { .btn, .filter button { transition: background-color .15s, color .15s; } }
+body { margin: 0; }
+.signin { padding: 22px; display: grid; gap: 14px; max-width: 460px; width: 100%; margin-inline: auto; }
+</style>
+</head>
+<body>
+<div class="wrap" dir="rtl" lang="ar">
+  <header class="top">
+    <div>
+      <h1>مستحقات الجوائز</h1>
+      <div class="sub" id="subtitle">جوائز البطولات ونصيب كل لاعب، وشن استلم وشن باقيله. المبالغ بالدينار الليبي.</div>
+    </div>
+    <div class="status" id="status" role="status">قاعد نحمّل البيانات…</div>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="panel signin" id="signin" hidden>
+    <h2>دخول الإدارة</h2>
+    <p class="hint" style="margin:0">ادخل بحساب Google متاع الإدارة. اللاعبين يدخلوا من موقع اللاعبين بأكوادهم، مش من هنا.</p>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <button class="btn" type="button" id="google-signin">ادخل بحساب Google</button>
+      <span class="form-msg" id="signin-msg" role="status"></span>
+    </div>
+  </section>
+
+  <section id="player-app" hidden>
+    <form class="panel login" id="login-form" novalidate>
+      <h2>كشف حسابي</h2>
+      <p class="hint" style="margin:0">اكتب الكود اللي عطاهولك المدير، وتشوف مستحقاتك من الجوائز، وقداش استلمت، وقداش باقيلك.</p>
+      <label class="field">الكود<input id="login-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12"></label>
+      <label class="check-line"><input type="checkbox" id="login-remember" checked> تذكرني في هذا الجهاز</label>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button class="btn" id="login-submit" type="submit">ادخل</button>
+        <span class="form-msg" id="login-msg" role="status"></span>
+      </div>
+    </form>
+    <div id="stmt" hidden></div>
+    <div><button class="btn ghost small" type="button" id="back-admin" hidden>رجوع لشاشة الإدارة</button></div>
+  </section>
+
+  <div id="admin-app" hidden style="display:grid;gap:28px">
+  <nav class="filter" id="filter" aria-label="اختار الفريق"></nav>
+  <nav class="jump" aria-label="روح لقسم">
+    <span class="hint">روح لـ:</span>
+    <button type="button" data-jump="h-tourn">البطولات</button>
+    <button type="button" data-jump="h-pay">الدفعات</button>
+    <button type="button" data-jump="h-ded">الخصومات</button>
+    <button type="button" data-jump="h-acc">حسابات اللاعبين</button>
+    <button type="button" data-jump="settings">إعدادات الفرق</button>
+  </nav>
+
+  <div class="summary" id="summary" aria-live="polite">
+    <div class="stat"><span class="label" id="s-prizes-label">إجمالي الجوائز</span><span class="value" id="s-prizes">0</span></div>
+    <div class="stat"><span class="label">نصيب الإدارة</span><span class="value" id="s-org">0</span></div>
+    <div class="stat ded"><span class="label">الخصومات</span><span class="value" id="s-ded">0</span></div>
+    <div class="stat"><span class="label">المدفوع للاعبين</span><span class="value" id="s-paid">0</span></div>
+    <div class="stat key zero" id="s-remaining-box"><span class="label">الباقي للاعبين</span><span class="value" id="s-remaining">0</span></div>
+  </div>
+
+  <section aria-labelledby="h-players" id="players-section">
+    <div class="section-head"><h2 id="h-players">حساب اللاعبين</h2><span class="hint">الباقي = المستحق من البطولات − الخصومات − اللي استلمه</span></div>
+    <div class="panel table-scroll">
+      <table>
+        <thead><tr><th>اللاعب</th><th>الفريق</th><th class="amt">المستحق</th><th class="amt">الخصومات</th><th class="amt">المدفوع</th><th class="amt">الباقي</th><th>الحالة</th><th></th></tr></thead>
+        <tbody id="players-body"><tr><td colspan="8" class="empty">قاعد نحمّل اللاعبين…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-acc" id="accounts-section">
+    <div class="section-head"><h2 id="h-acc">حسابات اللاعبين</h2><button class="btn ghost small" type="button" id="preview-player">شوف شاشة اللاعب</button></div>
+    <div class="panel acc-help">
+      <strong>كل لاعب يدخل بكود خاص بيه، ويشوف كشف حسابه بس: مستحقاته، وخصوماته، وقداش استلم، وقداش باقيله.</strong>
+      <ol>
+        <li>اضغط "أنشئ كود" جنب اللاعب.</li>
+        <li>ابعث للاعب رابط موقع اللاعبين اللي تحت والكود متاعه. ما يحتاجش حساب Claude.</li>
+      </ol>
+      <span class="hint">اللاعب ما يقدرش يشوف حسابات غيره ولا يعدل أي حاجة. لو كود تسرب، اضغط "كود جديد" والقديم يوقف.</span>
+    </div>
+    <div class="panel acc-help">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+        <span><strong>موقع اللاعبين:</strong> <a href="https://mohammedaribee-source.github.io/-player-statement/" target="_blank" rel="noopener" style="color:var(--accent)">mohammedaribee-source.github.io/-player-statement</a></span>
+
+      </div>
+      <span class="hint" id="site-status">موقع اللاعبين يقرا الكشوفات مباشرة، فأي تغيير يوصلهم في نفس اللحظة.</span>
+    </div>
+    <div class="panel table-scroll">
+      <table style="min-width:560px">
+        <thead><tr><th>اللاعب</th><th>الفريق</th><th>الكود</th><th></th></tr></thead>
+        <tbody id="acc-body"><tr><td colspan="4" class="empty">قاعد نحمّل الحسابات…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="forms" id="forms">
+    <div class="side-forms">
+    <form class="panel" id="a-form" novalidate>
+      <h3>زيد لاعب</h3>
+      <div class="row">
+        <label class="field">اسم اللاعب<input id="a-name" type="text" maxlength="40" placeholder="اسم اللاعب في اللعبة" required></label>
+        <label class="field">الفريق<select id="a-dest"></select></label>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button class="btn" id="a-submit" type="submit">زيد اللاعب</button>
+        <span class="form-msg" id="a-msg" role="status"></span>
+      </div>
+    </form>
+    <form class="panel" id="t-form" novalidate>
+      <h3>أضف جايزة بطولة</h3>
+      <div class="row">
+        <label class="field">الفريق<select id="t-team" required></select></label>
+        <label class="field">التاريخ<input id="t-date" type="date" required></label>
+      </div>
+      <label class="field">اسم البطولة<input id="t-name" type="text" placeholder="مثلاً: PMCO الشرق الأوسط، المركز الثاني" maxlength="120" required></label>
+      <div class="row">
+        <label class="field">قيمة الجايزة (د.ل)<input id="t-prize" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" required></label>
+        <label class="field">نسبة الإدارة (%)<input id="t-org" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="0"></label>
+      </div>
+      <div class="field" style="display:grid;gap:6px">
+        <span class="field" style="display:block">اللاعبين اللي ياخذوا نصيب</span>
+        <span class="hint" id="t-split-hint"></span>
+        <div class="checks" id="t-players"></div>
+      </div>      <div class="preview" id="t-preview"></div>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button class="btn" id="t-submit" type="submit">أضف البطولة</button>
+        <span class="form-msg" id="t-msg" role="status"></span>
+      </div>
+    </form>
+    </div>
+
+    <div class="side-forms">
+    <form class="panel" id="p-form" novalidate>
+      <h3>سجّل دفعة للاعب</h3>
+      <label class="field">اللاعب<select id="p-player" required></select></label>
+      <div class="preview" id="p-balance"></div>
+      <div class="row">
+        <label class="field">المبلغ المدفوع (د.ل)<input id="p-amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" required></label>
+        <label class="field">التاريخ<input id="p-date" type="date" required></label>
+      </div>
+      <label class="field">ملاحظة<input id="p-note" type="text" maxlength="160" placeholder="مثلاً: كاش، تحويل بنكي، دفعة أولى"></label>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button class="btn" id="p-submit" type="submit">سجّل الدفعة</button>
+        <span class="form-msg" id="p-msg" role="status"></span>
+      </div>
+    </form>
+
+    <form class="panel" id="d-form" novalidate>
+      <h3>سجّل خصم على لاعب</h3>
+      <span class="hint">الخصم ينقص من مستحقات اللاعب، زي عقوبة غياب على تدريب أو تأخير أو مخالفة.</span>
+      <label class="field">اللاعب<select id="d-player" required></select></label>
+      <div class="preview" id="d-balance"></div>
+      <div class="row">
+        <label class="field">قيمة الخصم (د.ل)<input id="d-amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" required></label>
+        <label class="field">التاريخ<input id="d-date" type="date" required></label>
+      </div>
+      <label class="field">سبب الخصم<input id="d-reason" type="text" maxlength="160" placeholder="مثلاً: غياب على سكريم بدون عذر" required></label>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <button class="btn" id="d-submit" type="submit">سجّل الخصم</button>
+        <span class="form-msg" id="d-msg" role="status"></span>
+      </div>
+    </form>
+    </div>
+  </div>
+
+  <div class="history">
+    <section aria-labelledby="h-tourn">
+      <div class="section-head"><h2 id="h-tourn">البطولات</h2><span class="hint" id="t-count"></span></div>
+      <div class="panel list" id="t-list"><div class="empty">قاعد نحمّل البطولات…</div></div>
+    </section>
+    <section aria-labelledby="h-pay">
+      <div class="section-head"><h2 id="h-pay">الدفعات</h2><span class="hint" id="p-count"></span></div>
+      <div class="panel list" id="p-list"><div class="empty">قاعد نحمّل الدفعات…</div></div>
+    </section>
+    <section aria-labelledby="h-ded">
+      <div class="section-head"><h2 id="h-ded">الخصومات</h2><span class="hint" id="d-count"></span></div>
+      <div class="panel list" id="d-list"><div class="empty">قاعد نحمّل الخصومات…</div></div>
+    </section>
+  </div>
+
+  <details class="settings" id="settings">
+    <summary>إعدادات الفرق واللاعبين</summary>
+    <div class="teams-grid" id="teams-grid"></div>
+    <div class="panel acc-help" style="margin-top:16px">
+      <strong>استيراد البيانات القديمة من Claude (مرة وحدة)</strong>
+      <span class="hint">اختار ملف med-knights-data.json اللي بعتهولك Claude. البيانات اللي بنفس الأرقام تتبدل، والباقي ما يتمسش.</span>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <input type="file" id="import-file" accept="application/json,.json" style="width:auto">
+        <button class="btn small" type="button" id="import-run">استورد</button>
+        <span class="form-msg" id="import-msg" role="status"></span>
+      </div>
+    </div>
+    <div style="margin-top:16px"><button class="btn ghost small" type="button" id="sign-out">اطلع من الحساب</button></div>
+  </details>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getFirestore, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDocs } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { FIREBASE_CONFIG } from '../firebase-config.js';
+const app = initializeApp(FIREBASE_CONFIG);
+const fs = getFirestore(app);
+const auth = getAuth(app);
+const wrap = (snap) => ({ size: snap.size, metadata: { fromCache: snap.metadata.fromCache }, docs: snap.docs.map((d) => ({ id: d.id, data: () => d.data() })) });
+window.__fb = {
+  db: {
+    collection: (name) => ({
+      onSnapshot: (next, err) => onSnapshot(collection(fs, name), (snap) => next(wrap(snap)), err),
+      add: (data) => addDoc(collection(fs, name), data),
+      get: async () => wrap(await getDocs(collection(fs, name))),
+    }),
+    doc: (path) => { const r = doc(fs, path); return { set: (d) => setDoc(r, d), update: (d) => updateDoc(r, d), delete: () => deleteDoc(r) }; },
+  },
+  signIn: () => signInWithPopup(auth, new GoogleAuthProvider()),
+  signInRedirect: () => signInWithRedirect(auth, new GoogleAuthProvider()),
+  signOut: () => signOut(auth),
+  onUser: (cb) => onAuthStateChanged(auth, cb),
+};
+await import('./app.js');
+</script>
+</body>
+</html>

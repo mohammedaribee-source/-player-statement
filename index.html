@@ -210,10 +210,32 @@ body { margin: 0; }
     return JSON.parse(td.decode(pt));
   }
   const REMEMBER = 'player-code';
-  async function login(code) {
+  // Encrypted statements are read straight from Firestore (public read; each one opens only with its player's code).
+  const STATEMENTS_URL = 'https://firestore.googleapis.com/v1/projects/med-knights-ledger/databases/(default)/documents/statements?pageSize=300';
+  async function loadStatements() {
+    const out = []; let token = '';
+    do {
+      const res = await fetch(STATEMENTS_URL + (token ? '&pageToken=' + encodeURIComponent(token) : ''), { cache: 'no-store' });
+      if (!res.ok) throw new Error('fetch');
+      const j = await res.json();
+      for (const doc of (j.documents || [])) {
+        const f = doc.fields || {};
+        if (f.salt && f.iv && f.ct) out.push({ salt: f.salt.stringValue, iv: f.iv.stringValue, ct: f.ct.stringValue });
+      }
+      token = j.nextPageToken || '';
+    } while (token);
+    return out;
+  }
+  // Fallback while moving to Firebase: the old statements.json copy.
+  async function loadFallback() {
     const res = await fetch('statements.json?t=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) throw new Error('fetch');
-    for (const d of await res.json()) { try { return await decryptWith(code, d); } catch (_) {} }
+    return res.ok ? res.json() : [];
+  }
+  async function login(code) {
+    let list = [];
+    try { list = await loadStatements(); } catch (_) { list = []; }
+    for (const d of list) { try { return await decryptWith(code, d); } catch (_) {} }
+    for (const d of await loadFallback()) { try { return await decryptWith(code, d); } catch (_) {} }
     return null;
   }
   function render(st) {
