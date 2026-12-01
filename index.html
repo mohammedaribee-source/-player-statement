@@ -226,16 +226,8 @@ body { margin: 0; }
     } while (token);
     return out;
   }
-  // Fallback while moving to Firebase: the old statements.json copy.
-  async function loadFallback() {
-    const res = await fetch('statements.json?t=' + Date.now(), { cache: 'no-store' });
-    return res.ok ? res.json() : [];
-  }
   async function login(code) {
-    let list = [];
-    try { list = await loadStatements(); } catch (_) { list = []; }
-    for (const d of list) { try { return await decryptWith(code, d); } catch (_) {} }
-    for (const d of await loadFallback()) { try { return await decryptWith(code, d); } catch (_) {} }
+    for (const d of await loadStatements()) { try { return await decryptWith(code, d); } catch (_) {} }
     return null;
   }
   function render(st) {
