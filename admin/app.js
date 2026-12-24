@@ -469,12 +469,18 @@
     const grid = $('teams-grid'); grid.replaceChildren();
     for (const t of S.teams) {
       const orgIn = h('input', { id: 'org-' + t.id, type: 'number', min: '0', max: '100', step: '0.5', value: String(t.orgPct || 0), disabled: !S.canWrite });
-      const msg = h('span', { class: 'form-msg', role: 'status' });
+      const nameIn = h('input', { id: 'team-name-' + t.id, type: 'text', maxlength: '40', value: t.name || '', disabled: !S.canWrite });
+      const msg = h('span', { id: 'team-msg-' + t.id, class: 'form-msg', role: 'status' });
       const save = h('button', { class: 'btn small', type: 'button', disabled: !S.canWrite, onclick: async () => {
-        const pct = parseFloat(orgIn.value);
+        const pct = parseFloat(orgIn.value), name = nameIn.value.trim();
+        if (!name) { msg.dataset.kind = 'bad'; msg.textContent = 'اكتب اسم الفريق.'; nameIn.focus(); return; }
+        if (S.teams.some((x) => x.id !== t.id && (x.name || '').toLowerCase() === name.toLowerCase())) { msg.dataset.kind = 'bad'; msg.textContent = 'فيه فريق ثاني بنفس الاسم.'; return; }
         if (!(pct >= 0 && pct <= 100)) { msg.dataset.kind = 'bad'; msg.textContent = 'النسبة لازم تكون بين 0 و100.'; return; }
         save.disabled = true;
-        try { await S.db.doc('teams/' + t.id).update({ split: 'played', orgPct: pct }); msg.dataset.kind = 'good'; msg.textContent = 'تحفظت. تنطبق على البطولات الجاية بس.'; }
+        try { await S.db.doc('teams/' + t.id).update({ name, split: 'played', orgPct: pct });
+          // The live update redraws the cards, so write to the message element that is on the page now.
+          const m = $('team-msg-' + t.id) || msg;
+          m.dataset.kind = 'good'; m.textContent = 'تحفظت. النسبة تنطبق على البطولات الجاية بس.'; }
         catch (e) { handleWriteError(e, msg); } finally { save.disabled = false; }
       } }, 'احفظ');
       const roster = h('div', { class: 'roster' }, ...(t.players || []).map((p) => h('div', { class: 'roster-row' + (p.active === false ? ' archived' : '') },
@@ -486,6 +492,7 @@
       const add = h('div', { class: 'add-player' }, newName, h('button', { class: 'btn small', type: 'button', onclick: () => addPlayer(t, newName) }, 'زيد'));
       grid.append(h('div', { class: 'panel team-card' },
         h('h3', { class: 'player' }, teamDot(t.id), t.name),
+        h('label', { class: 'field' }, 'اسم الفريق', nameIn),
         h('label', { class: 'field' }, 'نسبة الإدارة الافتراضية (%)', orgIn),
         h('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, save, msg),
         h('div', { class: 'field' }, 'اللاعبين'), roster,
